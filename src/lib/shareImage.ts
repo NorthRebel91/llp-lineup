@@ -19,12 +19,14 @@ const COL_HEAD_H = 120
 const YELLOW = '#ffc700'
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 
-const SLOT_ORDER: Slot[] = ['G', 'D', 'C', 'W']
-const BADGE: Record<Slot, { label: string; bg: string; fg: string }> = {
+// Im Bild nur G / D / F – Center und Flügel werden zu «F» zusammengefasst
+type Group = 'G' | 'D' | 'F'
+const GROUP_ORDER: Group[] = ['G', 'D', 'F']
+const toGroup = (s: Slot): Group => (s === 'C' || s === 'W' ? 'F' : s)
+const BADGE: Record<Group, { label: string; bg: string; fg: string }> = {
   G: { label: 'G', bg: YELLOW, fg: '#111' },
   D: { label: 'D', bg: '#e5e5e5', fg: '#111' },
-  C: { label: 'C', bg: '#444', fg: '#fff' },
-  W: { label: 'FL', bg: '#444', fg: '#fff' },
+  F: { label: 'F', bg: '#444', fg: '#fff' },
 }
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
@@ -50,12 +52,12 @@ function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
 
 export async function renderLineupImage(teams: Teams, byId: Map<string, Player>, learned: Learned, dateIso?: string): Promise<Blob> {
   const lu = lineup(teams, byId, learned)
-  const slotOf = (p: Player): Slot => lu.slot.get(p.id) ?? (p.position === 'F' ? 'W' : p.position)
+  const slotOf = (p: Player): Group => toGroup(lu.slot.get(p.id) ?? (p.position === 'F' ? 'W' : p.position))
   const side = (ids: string[]) =>
     ids
       .map((id) => byId.get(id))
       .filter((p): p is Player => !!p)
-      .sort((a, b) => SLOT_ORDER.indexOf(slotOf(a)) - SLOT_ORDER.indexOf(slotOf(b)) || lineupName(a).localeCompare(lineupName(b)))
+      .sort((a, b) => GROUP_ORDER.indexOf(slotOf(a)) - GROUP_ORDER.indexOf(slotOf(b)) || lineupName(a).localeCompare(lineupName(b)))
   const cols = [
     { key: 'dark' as const, title: 'SCHWARZ', list: side(teams.dark) },
     { key: 'light' as const, title: 'WEISS', list: side(teams.light) },
@@ -128,7 +130,7 @@ export async function renderLineupImage(teams: Teams, byId: Map<string, Player>,
     ctx.font = `800 44px ${FONT}`
     ctx.fillText(c.title, hx, y + 62)
     const nD = c.list.filter((p) => slotOf(p) === 'D').length
-    const nF = c.list.filter((p) => slotOf(p) === 'C' || slotOf(p) === 'W').length
+    const nF = c.list.filter((p) => slotOf(p) === 'F').length
     const nG = c.list.filter((p) => slotOf(p) === 'G').length
     ctx.globalAlpha = 0.65
     ctx.font = `600 28px ${FONT}`
@@ -141,7 +143,7 @@ export async function renderLineupImage(teams: Teams, byId: Map<string, Player>,
 
     // Spieler
     let ry = y + COL_HEAD_H + 12
-    let prev: Slot | null = null
+    let prev: Group | null = null
     for (const p of c.list) {
       const sl = slotOf(p)
       if (prev && sl !== prev) ry += 14
