@@ -47,7 +47,7 @@ export function PlayersView({ state, update, learned }: ViewProps) {
       </header>
 
       <form className="card add-form" onSubmit={add}>
-        <input placeholder="Name des Spielers" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+        <input placeholder="Name des Spielers" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" />
         <div className="row">
           <Segmented value={position} onChange={setPosition} />
           <div className="segmented">
@@ -177,11 +177,11 @@ function PlayerEditor({
         <div className="more-body">
           <label>
             Name
-            <input value={p.name} onChange={(e) => onChange({ name: e.target.value })} />
+            <input value={p.name} onChange={(e) => onChange({ name: e.target.value })} autoComplete="off" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" />
           </label>
           <label>
             Spitzname (fürs Lineup, optional)
-            <input value={p.nickname ?? ''} placeholder="z. B. Gerbi" onChange={(e) => onChange({ nickname: e.target.value || undefined })} />
+            <input value={p.nickname ?? ''} placeholder="z. B. Gerbi" onChange={(e) => onChange({ nickname: e.target.value || undefined })} autoComplete="off" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" />
           </label>
           <div className="field">
             <span>Zugehörigkeit</span>

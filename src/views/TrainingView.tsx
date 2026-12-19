@@ -139,7 +139,7 @@ function AttendanceView({ state, update, learned, setTab }: ViewProps) {
           </ul>
         )}
         <form className="card guest-form" onSubmit={addGuest}>
-          <input placeholder="Neue Aushilfe (Name)" value={guestName} onChange={(e) => setGuestName(e.target.value)} autoComplete="off" />
+          <input placeholder="Neue Aushilfe (Name)" value={guestName} onChange={(e) => setGuestName(e.target.value)} autoComplete="off" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" />
           <div className="row">
             <Segmented value={guestPos} onChange={setGuestPos} />
             <button className="primary" type="submit" disabled={!guestName.trim()}>

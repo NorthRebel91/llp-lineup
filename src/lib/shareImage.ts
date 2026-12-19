@@ -179,7 +179,15 @@ export async function renderLineupImage(teams: Teams, byId: Map<string, Player>,
 
 /** Teilt das Bild über das Teilen-Menü des Handys (WhatsApp usw.); sonst Download */
 export async function shareImage(blob: Blob, filename: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const file = new File([blob], filename, { type: 'image/png' })
+  return shareFile(blob, filename, 'image/png')
+}
+
+/**
+ * Datei über das Teilen-Menü anbieten (iPhone: «In Dateien sichern», WhatsApp, AirDrop …),
+ * sonst herunterladen. In der installierten iPhone-App ist Teilen zuverlässiger als ein Download.
+ */
+export async function shareFile(blob: Blob, filename: string, type: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const file = new File([blob], filename, { type })
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] })

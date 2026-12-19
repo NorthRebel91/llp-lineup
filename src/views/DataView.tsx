@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { sampleState } from '../lib/sample'
+import { shareFile } from '../lib/shareImage'
 import { normalizeState } from '../lib/store'
 import { emptyState } from '../lib/types'
 import type { ViewProps } from './types'
@@ -8,15 +9,11 @@ export function DataView({ state, update }: ViewProps) {
   const [msg, setMsg] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const exportData = () => {
+  const exportData = async () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `trainingsteams-backup-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    setMsg('Backup wurde heruntergeladen.')
+    const r = await shareFile(blob, `trainingsteams-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json')
+    if (r === 'shared') setMsg('Backup gesichert.')
+    else if (r === 'downloaded') setMsg('Backup wurde heruntergeladen.')
   }
 
   const importData = async (file: File) => {
@@ -55,7 +52,8 @@ export function DataView({ state, update }: ViewProps) {
       <div className="card">
         <h2>Backup</h2>
         <p className="muted small-text">
-          Alle Daten liegen nur auf diesem Gerät. Mach regelmässig ein Backup, z. B. nach jedem Training. So verlierst du nichts, wenn du das Handy wechselst
+          Alle Daten liegen nur auf diesem Gerät. Mach regelmässig ein Backup, z. B. nach jedem Training – auf dem iPhone am besten mit «In Dateien
+          sichern» (iCloud Drive). So verlierst du nichts, wenn du das Handy wechselst
           oder der Browser-Speicher gelöscht wird.
         </p>
         <div className="row">
