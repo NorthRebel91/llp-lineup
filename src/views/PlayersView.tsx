@@ -139,49 +139,17 @@ function PlayerEditor({
 }) {
   return (
     <div className="editor">
-      <label>
-        Name
-        <input value={p.name} onChange={(e) => onChange({ name: e.target.value })} />
-      </label>
-      <label>
-        Spitzname (fürs Lineup, optional)
-        <input value={p.nickname ?? ''} placeholder="z. B. Gerbi" onChange={(e) => onChange({ nickname: e.target.value || undefined })} />
-      </label>
-      <div className="field">
-        <span>Zugehörigkeit</span>
-        <div className="segmented">
-          <button type="button" className={!p.guest ? 'on' : ''} onClick={() => onChange({ guest: false })}>
-            Fixer Kader
-          </button>
-          <button type="button" className={p.guest ? 'on' : ''} onClick={() => onChange({ guest: true })}>
-            Aushilfe
-          </button>
-        </div>
-      </div>
       <div className="field">
         <span>Position</span>
         <Segmented value={p.position} onChange={(position) => onChange({ position })} />
       </div>
       {p.position === 'F' && <RoleEditor p={p} onChange={onChange} />}
-      {p.position !== 'G' && (
-        <div className="field">
-          <span>Notfalls auch als {p.position === 'F' ? 'Verteidiger' : 'Stürmer'} einsetzbar</span>
-          <div className="segmented">
-            <button type="button" className={!p.canSwitch ? 'on' : ''} onClick={() => onChange({ canSwitch: false })}>
-              nein
-            </button>
-            <button type="button" className={p.canSwitch ? 'on' : ''} onClick={() => onChange({ canSwitch: true })}>
-              ja, notfalls
-            </button>
-          </div>
-        </div>
-      )}
       <div className="field">
         <span>Stärke (deine Einschätzung)</span>
         <div className="segmented rating">
           {[1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((r) => (
             <button type="button" key={r} className={`${p.rating === r ? 'on' : ''} ${r % 1 ? 'half' : ''}`} onClick={() => onChange({ rating: r })}>
-              {r % 1 ? '½' : r}
+              {r % 1 ? `${Math.floor(r)}½` : r}
             </button>
           ))}
         </div>
@@ -203,24 +171,62 @@ function PlayerEditor({
           </div>
         </div>
       )}
-      <div className="learned-box">
-        <div>
-          <strong>Gelernt aus Resultaten:</strong> {correction >= 0 ? '+' : ''}
-          {fmt(Math.round(correction * 10) / 10)} → Stärke {(p.rating + correction).toFixed(1)}
-        </div>
-        <small className="muted">
-          Aus {matches} {matches === 1 ? 'Match' : 'Matches'}
-          {matches < 10 ? ' – wird nach ca. 10 Matches aussagekräftig.' : '.'}
-        </small>
-        {Math.abs(correction) > 0.001 && (
-          <button className="small" onClick={() => onChange({ learnResetAt: new Date().toISOString() })}>
-            Gelerntes zurücksetzen
+
+      <details className="more">
+        <summary>Mehr: Name, Kader, Notfall, Gelerntes</summary>
+        <div className="more-body">
+          <label>
+            Name
+            <input value={p.name} onChange={(e) => onChange({ name: e.target.value })} />
+          </label>
+          <label>
+            Spitzname (fürs Lineup, optional)
+            <input value={p.nickname ?? ''} placeholder="z. B. Gerbi" onChange={(e) => onChange({ nickname: e.target.value || undefined })} />
+          </label>
+          <div className="field">
+            <span>Zugehörigkeit</span>
+            <div className="segmented">
+              <button type="button" className={!p.guest ? 'on' : ''} onClick={() => onChange({ guest: false })}>
+                Fixer Kader
+              </button>
+              <button type="button" className={p.guest ? 'on' : ''} onClick={() => onChange({ guest: true })}>
+                Aushilfe
+              </button>
+            </div>
+          </div>
+          {p.position !== 'G' && (
+            <div className="field">
+              <span>Notfalls auch als {p.position === 'F' ? 'Verteidiger' : 'Stürmer'} einsetzbar</span>
+              <div className="segmented">
+                <button type="button" className={!p.canSwitch ? 'on' : ''} onClick={() => onChange({ canSwitch: false })}>
+                  nein
+                </button>
+                <button type="button" className={p.canSwitch ? 'on' : ''} onClick={() => onChange({ canSwitch: true })}>
+                  ja, notfalls
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="learned-box">
+            <div>
+              <strong>Gelernt aus Resultaten:</strong> {correction >= 0 ? '+' : ''}
+              {fmt(Math.round(correction * 10) / 10)} → Stärke {(p.rating + correction).toFixed(1)}
+            </div>
+            <small className="muted">
+              Aus {matches} {matches === 1 ? 'Match' : 'Matches'}
+              {matches < 10 ? ' – wird nach ca. 10 Matches aussagekräftig.' : '.'}
+            </small>
+            {Math.abs(correction) > 0.001 && (
+              <button className="small" onClick={() => onChange({ learnResetAt: new Date().toISOString() })}>
+                Gelerntes zurücksetzen
+              </button>
+            )}
+          </div>
+          <button className="danger small" onClick={onRemove}>
+            Spieler löschen
           </button>
-        )}
-      </div>
-      <button className="danger small" onClick={onRemove}>
-        Spieler löschen
-      </button>
+        </div>
+      </details>
     </div>
   )
 }

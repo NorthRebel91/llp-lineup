@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { downloadImage, renderLineupImage, shareImage } from '../lib/shareImage'
 import { lineup, type Slot } from '../lib/balance'
 import { effectiveStrength, type Learned, teamStrength, winProbability } from '../lib/learning'
-import { fullRoleLabel, lineupName, lineupOps, type Player, POSITION_ORDER, type Position, type Teams } from '../lib/types'
+import { fullRoleLabel, lineupName, lineupOps, shortName, type Player, POSITION_ORDER, type Position, type Teams } from '../lib/types'
 
 export const fmt = (n: number) => n.toFixed(1).replace('.0', '')
 
@@ -97,15 +97,14 @@ export function TeamColumns<T extends Teams>({ teams, byId, learned, onChange, h
       const note = man ? ' (manuell)' : em ? ' (Notfall)' : off ? (p.fwdFlex ? ' (2. Position)' : ' (nicht seine Position!)') : ''
       return <PosBadge {...SLOT_BADGE[sl]} emergency={em && !man} manual={man} title={SLOT_TEXT[sl] + note} />
     }
-    const sum = teamStrength(teams[key], byId, learned)
     return (
       <div className={`team team-${key}`}>
         <div className="team-head">
           <img src={key === 'light' ? './jersey-white.png' : './jersey-black.png'} alt="" />
           <div>
             <strong>{title}</strong>
-            <span title="Aufstellung: Verteidiger · Stürmer · Gesamtstärke (gewichtet: Topspieler überproportional, Goalie doppelt)">
-              {list.filter((p) => slotOf(p) === 'D').length} D · {list.filter((p) => slotOf(p) === 'C' || slotOf(p) === 'W').length} F · Σ {fmt(sum)}
+            <span title="Aufstellung: Verteidiger · Stürmer">
+              {list.filter((p) => slotOf(p) === 'D').length} D · {list.filter((p) => slotOf(p) === 'C' || slotOf(p) === 'W').length} F
             </span>
           </div>
         </div>
@@ -115,16 +114,16 @@ export function TeamColumns<T extends Teams>({ teams, byId, learned, onChange, h
               {onChange ? (
                 <button className="team-row" onClick={() => setSelected(p.id)}>
                   {badge(p)}
-                  <span className="name" title={p.nickname ? p.name : undefined}>
-                    {lineupName(p)}
+                  <span className="name" title={p.name}>
+                    {shortName(p)}
                   </span>
                   <Strength p={p} learned={learned} compact />
                 </button>
               ) : (
                 <div className="team-row">
                   {badge(p)}
-                  <span className="name" title={p.nickname ? p.name : undefined}>
-                    {lineupName(p)}
+                  <span className="name" title={p.name}>
+                    {shortName(p)}
                   </span>
                   <Strength p={p} learned={learned} compact />
                 </div>
@@ -376,12 +375,14 @@ export function ShareImageButton({
   learned,
   date,
   className,
+  label = '📷 Bild teilen',
 }: {
   teams: Teams
   byId: Map<string, Player>
   learned: Learned
   date?: string
   className?: string
+  label?: string
 }) {
   const [blob, setBlob] = useState<Blob | null>(null)
   const [url, setUrl] = useState<string | null>(null)
@@ -410,7 +411,7 @@ export function ShareImageButton({
   return (
     <>
       <button className={className} onClick={open} disabled={busy}>
-        {busy ? 'Erstelle …' : '📷 Bild teilen'}
+        {busy ? 'Erstelle …' : label}
       </button>
       {blob && url && (
         <div className="sheet-backdrop" onClick={close}>

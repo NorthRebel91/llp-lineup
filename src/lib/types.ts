@@ -122,6 +122,14 @@ export const newId = (): string =>
 /** Name fürs Lineup: Spitzname, falls vorhanden */
 export const lineupName = (p: Player): string => p.nickname?.trim() || p.name
 
+/** Für schmale Spalten: Spitzname, sonst lange Namen als «Vorname N.» */
+export const shortName = (p: Player): string => {
+  const n = lineupName(p)
+  if (p.nickname?.trim() || n.length <= 13) return n
+  const parts = n.split(/\s+/)
+  return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : n
+}
+
 export const hasResult = (m: Match): boolean =>
   typeof m.scoreLight === 'number' && typeof m.scoreDark === 'number'
 

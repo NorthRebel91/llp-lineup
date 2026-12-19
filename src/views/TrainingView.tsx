@@ -196,7 +196,15 @@ function DraftView({ state, update, learned, draft }: ViewProps & { draft: Draft
   return (
     <section>
       <header className="page-head">
-        <h1>Einteilung</h1>
+        <div className="head-row">
+          <h1>Einteilung</h1>
+          <div className="head-tools">
+            <button className="small" onClick={() => update((s) => ({ ...s, draft: undefined }))}>
+              ← Zurück
+            </button>
+            <ShareImageButton className="small" label="📷 Teilen" teams={teams} byId={byId} learned={learned} date={date} />
+          </div>
+        </div>
         <DateField label="Training vom" value={date} onChange={(iso) => update((s) => (s.draft ? { ...s, draft: { ...s.draft, date: iso } } : s))} />
         <BalanceBar probLight={prob} />
       </header>
@@ -207,14 +215,12 @@ function DraftView({ state, update, learned, draft }: ViewProps & { draft: Draft
 
 
       <div className="sticky-actions">
-        <div className="row">
-          <button onClick={() => update((s) => ({ ...s, draft: undefined }))}>← Zurück</button>
-          <button onClick={reshuffle}>Mischen</button>
-          <ShareImageButton teams={teams} byId={byId} learned={learned} date={date} />
+        <div className="row action-bar">
+          <button onClick={reshuffle}>🔀 Mischen</button>
+          <button className="primary" onClick={accept}>
+            Übernehmen
+          </button>
         </div>
-        <button className="primary" onClick={accept}>
-          Einteilung übernehmen
-        </button>
       </div>
     </section>
   )
