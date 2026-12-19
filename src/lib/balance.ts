@@ -1,4 +1,4 @@
-import { effectiveStrength, type Learned, weightedStrength } from './learning'
+import { DEFAULT_TEMPO, effectiveStrength, type Learned, tempoOf, weightedStrength } from './learning'
 import { lineupName, type PairRule, type Player, type Position, type Slot, type Teams } from './types'
 
 export type { Slot }
@@ -13,6 +13,8 @@ export type { Slot }
  *    nicht nur die Gesamtstärke, sondern auch Verteidigung und Sturm einzeln.
  * 4. Pro Team 2 Spieler, die Center spielen können.
  * 5. Topspieler (Stärke ab STAR_MIN) gleichmässig auf beide Teams verteilen.
+ * 6. Tempo (Standard 3, pro Spieler höher/tiefer) ähnlich verteilen: Die Abweichungen vom Standard
+ *    sollen sich ausgleichen – nur als Feinsteuerung, schwächer gewichtet als die Stärke.
  *
  * Stärken werden gewichtet (siehe weightedStrength): Topspieler zählen überproportional,
  * der Goalie doppelt.
@@ -35,6 +37,9 @@ const W_POS_D = 0.6 // Stärke-Differenz der Verteidigung Schwarz vs. Weiss
 const W_POS_F = 0.4 // Stärke-Differenz des Sturms Schwarz vs. Weiss
 const W_PAIR = 0.4 // Stärke-Differenz Paar 1 vs. Paar 1, Paar 2 vs. Paar 2
 const W_STAR = 3 // pro Topspieler zu viel auf einer Seite
+const W_TEMPO = 0.4 // Differenz der Tempo-Abweichungen (vom Standard 3) Schwarz vs. Weiss
+/** Ab dieser Differenz erscheint ein Hinweis */
+const TEMPO_HINT = 3
 /** Ab dieser (gelernten) Stärke gilt ein Feldspieler als Topspieler */
 export const STAR_MIN = 4
 const MIN_D = 2 // ein Verteidigerpaar pro Team
@@ -152,6 +157,8 @@ function teamPlan(sk: Sk[], k: number): TeamPlan | null {
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
+/** z. B. «+2», «−1», «0» */
+const signed = (x: number) => (x > 0 ? `+${x}` : x < 0 ? `−${-x}` : '0')
 
 /** Paare: stärkste zwei = Paar 1, nächste zwei = Paar 2 … */
 const pairs = (dStr: number[]) => {
@@ -249,6 +256,8 @@ interface Ctx {
   eff: number[]
   /** Topspieler (Feldspieler ab STAR_MIN) */
   star: boolean[]
+  /** Tempo-Abweichung vom Standard (z. B. +2 = sehr schnell); Goalies 0 */
+  tempo: number[]
   pos: Position[]
   sk: (Sk | null)[]
   rules: [number, number, PairRule['type']][]
@@ -260,6 +269,7 @@ function makeCtx(players: Player[], rules: PairRule[], learned: Learned): Ctx {
     players,
     eff: players.map((p) => weightedStrength(p, learned)),
     star: players.map((p) => isStar(p, learned)),
+    tempo: players.map((p) => (p.position === 'G' ? 0 : tempoOf(p) - DEFAULT_TEMPO)),
     pos: players.map((p) => p.position),
     sk: players.map((p) => (p.position === 'G' ? null : toSk(p, learned))),
     rules: rules
@@ -278,10 +288,12 @@ function cost(ctx: Ctx, side: Uint8Array): number {
   let diff = 0
   const g = [0, 0]
   const stars = [0, 0]
+  let tempoDiff = 0
   const sk: Sk[][] = [[], []]
   for (let i = 0; i < side.length; i++) {
     diff += side[i] ? -ctx.eff[i] : ctx.eff[i]
     if (ctx.star[i]) stars[side[i]]++
+    tempoDiff += side[i] ? -ctx.tempo[i] : ctx.tempo[i]
     const x = ctx.sk[i]
     if (x) sk[side[i]].push(x)
     else g[side[i]]++
@@ -290,6 +302,7 @@ function cost(ctx: Ctx, side: Uint8Array): number {
   c += W_GOALIE * excess(g[0], g[1])
   c += W_SKATERS * excess(sk[0].length, sk[1].length)
   c += W_STAR * excess(stars[0], stars[1])
+  c += W_TEMPO * Math.abs(tempoDiff)
   c += planBoth(sk[0], sk[1]).cost
   for (const [a, b, type] of ctx.rules) {
     const same = side[a] === side[b]
@@ -388,11 +401,15 @@ export function findIssues(teams: Teams, players: Player[], rules: PairRule[], l
   const d = t.map((ids) => count(ids, (id) => lu.slot.get(id) === 'D'))
   const s = t.map((ids) => count(ids, (_, p) => p.position !== 'G'))
   const st = t.map((ids) => count(ids, (_, p) => isStar(p, learned)))
+  const tempo = t.map((ids) => sum(ids.map((id) => byId.get(id)).filter((p): p is Player => !!p && p.position !== 'G').map((p) => tempoOf(p) - DEFAULT_TEMPO)))
 
   if (excess(g[0], g[1]) > 0) issues.push({ kind: 'goalie', text: `Goalies ungleich verteilt (${g[0]} : ${g[1]})` })
   if (g[0] + g[1] === 1) issues.push({ kind: 'goalie', text: 'Nur ein Goalie anwesend' })
   if (excess(d[0], d[1]) > 0) issues.push({ kind: 'defense', text: `Verteidiger ungleich verteilt (${d[0]} : ${d[1]})` })
   if (excess(s[0], s[1]) > 0) issues.push({ kind: 'skaters', text: `Feldspieler ungleich verteilt (${s[0]} : ${s[1]})` })
+  if (Math.abs(tempo[0] - tempo[1]) >= TEMPO_HINT) {
+    issues.push({ kind: 'skaters', text: `Tempo ungleich verteilt (${signed(tempo[0])} : ${signed(tempo[1])})` })
+  }
   if (excess(st[0], st[1]) > 0) issues.push({ kind: 'skaters', text: `Topspieler (Stärke ab ${STAR_MIN}) ungleich verteilt (${st[0]} : ${st[1]})` })
   // lu.dAvg ist [Weiss, Schwarz]
   if (Math.abs(lu.dAvg[0] - lu.dAvg[1]) >= 0.75 && d[0] > 0 && d[1] > 0) {

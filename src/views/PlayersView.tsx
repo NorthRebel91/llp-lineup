@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { learnedMatchCount } from '../lib/learning'
+import { DEFAULT_TEMPO, learnedMatchCount } from '../lib/learning'
 import { type ForwardRole, newId, type Player, POSITION_LABEL, POSITION_ORDER, type Position, ROLE_LABEL, type RuleType } from '../lib/types'
 import type { ViewProps } from './types'
 import { fmt, NameWithNick, PosBadge, RoleTag, Strength } from './ui'
@@ -81,6 +81,11 @@ export function PlayersView({ state, update, learned }: ViewProps) {
                     <PosBadge pos={p.position} />
                     <NameWithNick p={p} />
                     <RoleTag p={p} />
+                    {p.position !== 'G' && p.tempo !== undefined && p.tempo !== DEFAULT_TEMPO && (
+                      <span className="role-tag tempo-tag" title="Tempo / Eislaufen">
+                        ⚡{p.tempo}
+                      </span>
+                    )}
                     <Strength p={p} learned={learned} />
                   </button>
                   {openId === p.id && (
@@ -181,6 +186,23 @@ function PlayerEditor({
           ))}
         </div>
       </div>
+      {p.position !== 'G' && (
+        <div className="field">
+          <span>Tempo / Eislaufen (Standard 3 – nur bei schnellen oder langsamen Spielern ändern)</span>
+          <div className="segmented rating">
+            {[1, 2, 3, 4, 5].map((t) => (
+              <button
+                type="button"
+                key={t}
+                className={(p.tempo ?? DEFAULT_TEMPO) === t ? 'on' : ''}
+                onClick={() => onChange({ tempo: t === DEFAULT_TEMPO ? undefined : t })}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="learned-box">
         <div>
           <strong>Gelernt aus Resultaten:</strong> {correction >= 0 ? '+' : ''}

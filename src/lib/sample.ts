@@ -30,6 +30,9 @@ export function sampleState(): AppState {
   players.push(...guests.map(([name, position, rating, fwd1, fwdFlex]) => ({ id: newId(), name, position, rating, fwd1, fwdFlex, guest: true })))
   const nick: Record<string, string> = { 'Leon Gerber': 'Gerbi', 'Jonas Brunner': 'Brunni' }
   players.forEach((p) => nick[p.name] && (p.nickname = nick[p.name]))
+  // Tempo nur dort, wo es vom Standard (3) abweicht
+  const tempo: Record<string, number> = { 'Mattia Rossi': 5, 'Lars Zimmermann': 4, 'Finn Steiner': 2, 'Jonas Brunner': 4, 'David Moser': 2 }
+  players.forEach((p) => tempo[p.name] && (p.tempo = tempo[p.name]))
   const id = (name: string) => players.find((p) => p.name.startsWith(name))!.id
   return {
     version: 1,

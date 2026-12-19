@@ -21,6 +21,8 @@ export interface Player {
   position: Position
   /** Einschätzung des Trainers, 1–5 */
   rating: number
+  /** Optional, nur Feldspieler: Tempo / Eislaufen 1–5. Leer = 3 (Standard) */
+  tempo?: number
   /** Nur Stürmer: 1. Position (bevorzugt) */
   fwd1?: ForwardRole
   /** Nur Stürmer: kann auch die andere Position spielen (2. Position) */

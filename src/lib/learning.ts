@@ -28,6 +28,12 @@ export type Learned = Record<string, number>
 export const effectiveStrength = (p: Player, learned: Learned): number =>
   p.rating + (learned[p.id] ?? 0)
 
+/** Standard-Tempo, unabhängig von der Stärke */
+export const DEFAULT_TEMPO = 3
+
+/** Tempo eines Feldspielers; nicht gesetzt = DEFAULT_TEMPO */
+export const tempoOf = (p: Player): number => p.tempo ?? DEFAULT_TEMPO
+
 /** Ein Goalie beeinflusst das Spiel deutlich mehr als ein einzelner Feldspieler */
 export const GOALIE_WEIGHT = 2
 /** Exponent > 1: Topspieler zählen überproportional (ein 5er ist mehr wert als 5 × ein 1er) */
