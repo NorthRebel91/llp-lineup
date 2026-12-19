@@ -435,6 +435,12 @@ h2 {
   color: var(--accent-ink);
 }
 
+/* Rating: Zwischenschritte (1½, 2½ …) schmaler */
+.segmented.rating button.half {
+  flex: 0.6;
+  font-size: 0.8em;
+}
+
 .add-form .row .segmented {
   min-width: 140px;
 }

@@ -174,9 +174,9 @@ function PlayerEditor({
       <div className="field">
         <span>Stärke (deine Einschätzung)</span>
         <div className="segmented rating">
-          {[1, 2, 3, 4, 5].map((r) => (
-            <button type="button" key={r} className={p.rating === r ? 'on' : ''} onClick={() => onChange({ rating: r })}>
-              {r}
+          {[1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5].map((r) => (
+            <button type="button" key={r} className={`${p.rating === r ? 'on' : ''} ${r % 1 ? 'half' : ''}`} onClick={() => onChange({ rating: r })}>
+              {r % 1 ? '½' : r}
             </button>
           ))}
         </div>

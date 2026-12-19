@@ -104,7 +104,7 @@ export function TeamColumns<T extends Teams>({ teams, byId, learned, onChange, h
           <img src={key === 'light' ? './jersey-white.png' : './jersey-black.png'} alt="" />
           <div>
             <strong>{title}</strong>
-            <span title="Aufstellung: Verteidiger · Stürmer · Gesamtstärke">
+            <span title="Aufstellung: Verteidiger · Stürmer · Gesamtstärke (gewichtet: Topspieler überproportional, Goalie doppelt)">
               {list.filter((p) => slotOf(p) === 'D').length} D · {list.filter((p) => slotOf(p) === 'C' || slotOf(p) === 'W').length} F · Σ {fmt(sum)}
             </span>
           </div>

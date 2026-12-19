@@ -28,10 +28,24 @@ export type Learned = Record<string, number>
 export const effectiveStrength = (p: Player, learned: Learned): number =>
   p.rating + (learned[p.id] ?? 0)
 
+/** Ein Goalie beeinflusst das Spiel deutlich mehr als ein einzelner Feldspieler */
+export const GOALIE_WEIGHT = 2
+/** Exponent > 1: Topspieler zählen überproportional (ein 5er ist mehr wert als 5 × ein 1er) */
+const STAR_EXP = 1.5
+/** Bei dieser Stärke bleibt der Wert unverändert, damit die Skala vertraut bleibt (3 → 3, 4 → 4.6, 5 → 6.5) */
+const PIVOT = 3
+
+/** Wert eines Feldspielers fürs Team bei Stärke `s` (nicht-linear) */
+export const weightOf = (s: number): number => PIVOT * (Math.max(0, s) / PIVOT) ** STAR_EXP
+
+/** Gewichteter Beitrag eines Spielers zur Teamstärke (nicht-linear, Goalie mit Faktor) */
+export const weightedStrength = (p: Player, learned: Learned): number =>
+  weightOf(effectiveStrength(p, learned)) * (p.position === 'G' ? GOALIE_WEIGHT : 1)
+
 export const teamStrength = (ids: string[], byId: Map<string, Player>, learned: Learned): number =>
   ids.reduce((sum, id) => {
     const p = byId.get(id)
-    return p ? sum + effectiveStrength(p, learned) : sum
+    return p ? sum + weightedStrength(p, learned) : sum
   }, 0)
 
 /** Berechnet die gelernten Korrekturen aller Spieler chronologisch aus allen Matches mit Resultat. */

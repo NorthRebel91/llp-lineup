@@ -1,4 +1,4 @@
-import { effectiveStrength, type Learned } from './learning'
+import { effectiveStrength, type Learned, weightedStrength } from './learning'
 import { lineupName, type PairRule, type Player, type Position, type Slot, type Teams } from './types'
 
 export type { Slot }
@@ -12,6 +12,10 @@ export type { Slot }
  * 3. Die Verteidigungspaare sollen im Vergleich Schwarz/Weiss ähnlich stark sein –
  *    nicht nur die Gesamtstärke, sondern auch Verteidigung und Sturm einzeln.
  * 4. Pro Team 2 Spieler, die Center spielen können.
+ * 5. Topspieler (Stärke ab STAR_MIN) gleichmässig auf beide Teams verteilen.
+ *
+ * Stärken werden gewichtet (siehe weightedStrength): Topspieler zählen überproportional,
+ * der Goalie doppelt.
  *
  * Bewertet jede Einteilung mit "Kosten" (je kleiner, desto fairer) und sucht mit
  * mehreren zufälligen Starts + Tauschen/Verschieben eine möglichst gute Lösung.
@@ -30,6 +34,9 @@ const W_DGAP = 1.5 // pro Verteidiger Abweichung vom Soll (4 bzw. 3)
 const W_POS_D = 0.6 // Stärke-Differenz der Verteidigung Schwarz vs. Weiss
 const W_POS_F = 0.4 // Stärke-Differenz des Sturms Schwarz vs. Weiss
 const W_PAIR = 0.4 // Stärke-Differenz Paar 1 vs. Paar 1, Paar 2 vs. Paar 2
+const W_STAR = 3 // pro Topspieler zu viel auf einer Seite
+/** Ab dieser (gelernten) Stärke gilt ein Feldspieler als Topspieler */
+export const STAR_MIN = 4
 const MIN_D = 2 // ein Verteidigerpaar pro Team
 const MIN_F = 2 // mindestens zwei Stürmer pro Team
 
@@ -94,7 +101,7 @@ const toSk = (p: Player, learned: Learned, fixed?: Slot): Sk => ({
   canSwitch: !!p.canSwitch,
   role: roleCosts(p),
   switchOrder: (p.fwd1 === 'W' ? 0 : p.fwd1 ? 2 : 1) * 100 - effectiveStrength(p, learned),
-  str: effectiveStrength(p, learned),
+  str: weightedStrength(p, learned),
 })
 
 interface TeamPlan {
@@ -220,13 +227,15 @@ export function lineup(teams: Teams, byId: Map<string, Player>, learned: Learned
       if ((s === 'D') !== (p.position === 'D')) emergency.add(p.id)
     }),
   )
+  // Anzeige in der vertrauten Skala (Bewertung + gelernte Korrektur, ungewichtet)
   const avg = (xs: number[]) => (xs.length ? sum(xs) / xs.length : 0)
+  const str = (t: number, d: boolean) => sk[t].filter((p) => (slot.get(p.id) === 'D') === d).map((p) => effectiveStrength(p, learned))
   return {
     slot,
     emergency,
     manual,
-    dAvg: [avg(plans[0].dStr), avg(plans[1].dStr)],
-    fSum: [plans[0].fSum, plans[1].fSum],
+    dAvg: [avg(str(0, true)), avg(str(1, true))],
+    fSum: [sum(str(0, false)), sum(str(1, false))],
   }
 }
 
@@ -238,6 +247,8 @@ export interface Issue {
 interface Ctx {
   players: Player[]
   eff: number[]
+  /** Topspieler (Feldspieler ab STAR_MIN) */
+  star: boolean[]
   pos: Position[]
   sk: (Sk | null)[]
   rules: [number, number, PairRule['type']][]
@@ -247,7 +258,8 @@ function makeCtx(players: Player[], rules: PairRule[], learned: Learned): Ctx {
   const idx = new Map(players.map((p, i) => [p.id, i]))
   return {
     players,
-    eff: players.map((p) => effectiveStrength(p, learned)),
+    eff: players.map((p) => weightedStrength(p, learned)),
+    star: players.map((p) => isStar(p, learned)),
     pos: players.map((p) => p.position),
     sk: players.map((p) => (p.position === 'G' ? null : toSk(p, learned))),
     rules: rules
@@ -256,6 +268,8 @@ function makeCtx(players: Player[], rules: PairRule[], learned: Learned): Ctx {
   }
 }
 
+const isStar = (p: Player, learned: Learned) => p.position !== 'G' && effectiveStrength(p, learned) >= STAR_MIN
+
 /** Überschuss über die unvermeidbare Differenz (bei ungerader Anzahl ist 1 ok) */
 const excess = (a: number, b: number) => Math.max(0, Math.abs(a - b) - ((a + b) % 2))
 
@@ -263,9 +277,11 @@ const excess = (a: number, b: number) => Math.max(0, Math.abs(a - b) - ((a + b) 
 function cost(ctx: Ctx, side: Uint8Array): number {
   let diff = 0
   const g = [0, 0]
+  const stars = [0, 0]
   const sk: Sk[][] = [[], []]
   for (let i = 0; i < side.length; i++) {
     diff += side[i] ? -ctx.eff[i] : ctx.eff[i]
+    if (ctx.star[i]) stars[side[i]]++
     const x = ctx.sk[i]
     if (x) sk[side[i]].push(x)
     else g[side[i]]++
@@ -273,6 +289,7 @@ function cost(ctx: Ctx, side: Uint8Array): number {
   let c = Math.abs(diff)
   c += W_GOALIE * excess(g[0], g[1])
   c += W_SKATERS * excess(sk[0].length, sk[1].length)
+  c += W_STAR * excess(stars[0], stars[1])
   c += planBoth(sk[0], sk[1]).cost
   for (const [a, b, type] of ctx.rules) {
     const same = side[a] === side[b]
@@ -370,11 +387,13 @@ export function findIssues(teams: Teams, players: Player[], rules: PairRule[], l
   const g = t.map((ids) => count(ids, (_, p) => p.position === 'G'))
   const d = t.map((ids) => count(ids, (id) => lu.slot.get(id) === 'D'))
   const s = t.map((ids) => count(ids, (_, p) => p.position !== 'G'))
+  const st = t.map((ids) => count(ids, (_, p) => isStar(p, learned)))
 
   if (excess(g[0], g[1]) > 0) issues.push({ kind: 'goalie', text: `Goalies ungleich verteilt (${g[0]} : ${g[1]})` })
   if (g[0] + g[1] === 1) issues.push({ kind: 'goalie', text: 'Nur ein Goalie anwesend' })
   if (excess(d[0], d[1]) > 0) issues.push({ kind: 'defense', text: `Verteidiger ungleich verteilt (${d[0]} : ${d[1]})` })
   if (excess(s[0], s[1]) > 0) issues.push({ kind: 'skaters', text: `Feldspieler ungleich verteilt (${s[0]} : ${s[1]})` })
+  if (excess(st[0], st[1]) > 0) issues.push({ kind: 'skaters', text: `Topspieler (Stärke ab ${STAR_MIN}) ungleich verteilt (${st[0]} : ${st[1]})` })
   // lu.dAvg ist [Weiss, Schwarz]
   if (Math.abs(lu.dAvg[0] - lu.dAvg[1]) >= 0.75 && d[0] > 0 && d[1] > 0) {
     issues.push({ kind: 'defense', text: `Verteidigung ungleich stark (Ø ${lu.dAvg[1].toFixed(1)} : ${lu.dAvg[0].toFixed(1)})` })
